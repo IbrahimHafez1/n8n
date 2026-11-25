@@ -26,6 +26,7 @@ import {
 	renderAiPreferences,
 	renderAiPreferencesBlock,
 } from '../ai-preference.service';
+import { InstanceWriteAccessService } from '../instance-write-access.service';
 import { ProjectScopeService } from '../project-scope.service';
 import type { RoleService } from '../role.service';
 
@@ -66,6 +67,7 @@ describe('AiPreferenceService', () => {
 		projectRepository,
 		new ProjectScopeService(roleService, projectRelationRepository, roleRepository),
 		userRepository,
+		new InstanceWriteAccessService(),
 	);
 
 	type Membership = { projectId: string; scopes: string[] };
@@ -199,6 +201,31 @@ describe('AiPreferenceService', () => {
 			await service.getApplicableForProject(member, project.id, ctx);
 
 			expect(projectRepository.findPersonalProjectForUser).toHaveBeenCalledWith(member.id, ctx);
+		});
+
+		it('uses the context for package planning and validation', async () => {
+			const id = 'df58b30b-07bb-4caa-96ad-e82ad3d280b0';
+			aiPreferenceRepository.findByIdWithRelations.mockResolvedValue(null);
+			aiPreferenceRepository.findForChange.mockResolvedValue(null);
+			aiPreferenceRepository.findForTarget.mockResolvedValue([]);
+
+			const plan = await service.planSharedChanges(
+				member,
+				[{ id, scope: 'project', projectId: project.id, content: 'New' }],
+				'fail',
+				[],
+				ctx,
+			);
+
+			expect(plan.issues).toEqual([]);
+			expect(aiPreferenceRepository.findByIdWithRelations).toHaveBeenCalledWith(id, ctx);
+			expect(projectRepository.findForPreferenceTarget).toHaveBeenCalledWith(project.id, ctx);
+			expect(aiPreferenceRepository.findForChange).toHaveBeenCalledWith(id, ctx);
+			expect(aiPreferenceRepository.findForTarget).toHaveBeenCalledWith(
+				{ scope: 'project', projectId: project.id },
+				ctx,
+			);
+			expect(roleRepository.findAll).toHaveBeenCalledWith(ctx);
 		});
 
 		it('uses the context to load another user as the target', async () => {
