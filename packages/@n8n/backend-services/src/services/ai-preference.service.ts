@@ -113,6 +113,7 @@ export type AiPreferenceUpdateRequest = {
 	scope?: AiPreferenceScope;
 	projectId?: string | null;
 	userId?: string | null;
+	expectedUpdatedAt?: string;
 };
 
 @Service()
@@ -252,10 +253,10 @@ export class AiPreferenceService {
 	): Promise<AiPreferenceDto> {
 		const access = this.projectAccess(user, ctx);
 		const target = await this.resolveTarget(user, request, 'create', access, ctx);
+
 		await this.assertScopeHasRoom(target, ctx);
 		await this.assertNotDuplicate(target, request.content, undefined, ctx);
-
-		const row = await this.aiPreferenceRepository.savePreference(
+		const row = await this.aiPreferenceRepository.createPreference(
 			this.aiPreferenceRepository.create({
 				id: randomUUID(),
 				content: request.content,
@@ -309,21 +310,31 @@ export class AiPreferenceService {
 			access,
 			ctx,
 		);
-		// A move adds a row to the scope it lands in. An edit in place adds nothing.
+
+		if (
+			request.expectedUpdatedAt !== undefined &&
+			new Date(request.expectedUpdatedAt).getTime() !== row.updatedAt.getTime()
+		) {
+			throw new ConflictError('The Preference changed. Reload it and try again.', undefined, {
+				reason: 'stale',
+			});
+		}
+		// An edit in place adds no row to the scope.
 		if (moved) await this.assertScopeHasRoom(target, ctx);
 		if (moved || row.content !== resolved.content) {
 			await this.assertNotDuplicate(target, resolved.content, row.id, ctx);
 		}
-
-		// `source` is not touched: it records the surface that created the row. An assistant
-		// edit of a row a person wrote does not make that row the assistant's.
-		row.content = resolved.content;
-		row.userId = target.userId;
-		row.user = target.user;
-		row.projectId = target.projectId;
-		row.project = target.project;
-
-		const saved = await this.aiPreferenceRepository.savePreference(row, ctx);
+		const saved = await this.aiPreferenceRepository.updateIfUnchanged(
+			row,
+			{
+				content: resolved.content,
+				userId: target.userId,
+				projectId: target.projectId,
+			},
+			ctx,
+		);
+		saved.user = target.user;
+		saved.project = target.project;
 		return this.toDto(saved, await this.scopesFor(user, saved, access));
 	}
 
@@ -348,10 +359,17 @@ export class AiPreferenceService {
 			throw new NotFoundError(`Preference with id ${id} is not one of your personal preferences`);
 		}
 		await this.assertCanWrite(user, row, 'update', access);
-		if (row.content !== content) await this.assertNotDuplicate(row, content, row.id, ctx);
 
-		row.content = content;
-		const saved = await this.aiPreferenceRepository.savePreference(row, ctx);
+		if (row.content !== content) await this.assertNotDuplicate(row, content, row.id, ctx);
+		const saved = await this.aiPreferenceRepository.updateIfUnchanged(
+			row,
+			{
+				content,
+				userId: row.userId,
+				projectId: row.projectId,
+			},
+			ctx,
+		);
 		return this.toDto(saved, await this.scopesFor(user, saved, access));
 	}
 
@@ -360,7 +378,7 @@ export class AiPreferenceService {
 		const row = await this.requireVisible(user, id, access, ctx);
 		await this.assertCanWrite(user, row, 'delete', access);
 
-		await this.aiPreferenceRepository.deletePreference(row.id, ctx);
+		await this.aiPreferenceRepository.deleteIfUnchanged(row, ctx);
 	}
 
 	/**
@@ -384,7 +402,7 @@ export class AiPreferenceService {
 		}
 		await this.assertCanWrite(user, row, 'delete', access);
 
-		await this.aiPreferenceRepository.deletePreference(row.id, ctx);
+		await this.aiPreferenceRepository.deleteIfUnchanged(row, ctx);
 		return this.toDto(row, await this.scopesFor(user, row, access));
 	}
 
