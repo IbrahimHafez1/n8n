@@ -74,6 +74,13 @@ export class ProjectRepository extends BaseRepository<Project> {
 		return await this.managerFor(ctx).findOneBy(Project, { id: projectId });
 	}
 
+	async findPersonalProjectForUser(
+		userId: string,
+		ctx: OperationContext = {},
+	): Promise<Project | null> {
+		return await this.getPersonalProjectForUser(userId, this.managerFor(ctx));
+	}
+
 	async getPersonalProjectForUser(userId: string, entityManager?: EntityManager) {
 		const em = entityManager ?? this.manager;
 
@@ -137,8 +144,8 @@ export class ProjectRepository extends BaseRepository<Project> {
 		return rows;
 	}
 
-	async getAccessibleProjects(userId: string) {
-		return await this.find({
+	async getAccessibleProjects(userId: string, ctx: OperationContext = {}) {
+		return await this.managerFor(ctx).find(Project, {
 			where: {
 				projectRelations: {
 					userId,
@@ -233,8 +240,8 @@ export class ProjectRepository extends BaseRepository<Project> {
 		});
 	}
 
-	async findTeamProjects(): Promise<Project[]> {
-		return await this.findBy({ type: 'team' });
+	async findTeamProjects(ctx: OperationContext = {}): Promise<Project[]> {
+		return await this.managerFor(ctx).findBy(Project, { type: 'team' });
 	}
 
 	/** Members count every project relation, people and service accounts alike. */
