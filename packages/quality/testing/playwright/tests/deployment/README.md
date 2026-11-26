@@ -20,8 +20,6 @@ TEST_IMAGE_TASK_RUNNER=ghcr.io/n8n-io/runners:nightly-distroless \
 pnpm --filter n8n-playwright test:deployment tests/deployment/cloud-image-pair.spec.ts
 ```
 
-To test the `3.x` channel, replace `nightly` with `v3-nightly` (`v3-nightly`, `v3-nightly-pc`, `v3-nightly-distroless`).
-
 ## Cells
 
 | Cell | Spec | `TEST_IMAGE_N8N` | `TEST_IMAGE_TASK_RUNNER` | Checks |
@@ -35,7 +33,7 @@ To test the `3.x` channel, replace `nightly` with `v3-nightly` (`v3-nightly`, `v
 | --- | --- | --- |
 | `TEST_IMAGE_N8N` | `n8nio/n8n:local` | Published n8n image reference (tag or `@sha256:` digest) |
 | `TEST_IMAGE_TASK_RUNNER` | Derived from `TEST_IMAGE_N8N` | Published task-runner image reference (set explicitly for distroless or digest-pinned images) |
-| `DEPLOYMENT_CHANNEL` | `local` | Channel annotation (`master` or `3.x` in CI) |
+| `DEPLOYMENT_CHANNEL` | `local` | Channel annotation (`master` in CI) |
 | `DEPLOYMENT_ARCH` | Host arch (`amd64` on `x64`) | Architecture annotation and Currents group suffix |
 
 ## Layout
@@ -48,4 +46,4 @@ To test the `3.x` channel, replace `nightly` with `v3-nightly` (`v3-nightly`, `v
 
 ## CI
 
-`.github/workflows/test-deployment-cells.yml` ("Test: Deployment cells") runs nightly after `Docker: Build and Push` (`master`) and `Build: v3 Nightly Docker Images` (`3.x`), and supports manual `workflow_dispatch`. It resolves and pins the GHCR image digests, runs each matrix group with 0 retries, and reports to the `n8n-nightly-compatibility` Currents project (`tlfUav`).
+`.github/workflows/test-deployment-cells.yml` ("Test: Deployment cells") runs after a successful scheduled `Docker: Build and Push` run on `master`. A manual run also tests the published `master` nightly. The workflow pins the GHCR images by digest, runs each matrix group with 0 retries, and reports to the `n8n-nightly-compatibility` Currents project (`tlfUav`).
