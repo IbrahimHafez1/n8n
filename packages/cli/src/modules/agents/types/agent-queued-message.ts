@@ -35,6 +35,8 @@ export interface QueuedUserChatMessage extends QueuedMessageInput {
 	hidden?: boolean;
 	/** Set only by the Stop service. This turn cannot accept steering. */
 	stopReportId?: string;
+	/** Preview only: the first turn of a schedule test. The new session is marked as a test of this task. */
+	taskId?: string;
 }
 
 /**
