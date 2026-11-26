@@ -81,18 +81,6 @@ export class ProjectRepository extends BaseRepository<Project> {
 		return await this.getPersonalProjectForUser(userId, this.managerFor(ctx));
 	}
 
-	async isTeamProjectCreator(
-		projectId: string,
-		userId: string,
-		ctx: OperationContext,
-	): Promise<boolean> {
-		return await this.managerFor(ctx).existsBy(Project, {
-			id: projectId,
-			type: 'team',
-			creatorId: userId,
-		});
-	}
-
 	async getPersonalProjectForUser(userId: string, entityManager?: EntityManager) {
 		const em = entityManager ?? this.manager;
 
