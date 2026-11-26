@@ -29,6 +29,7 @@ import { CredentialsPermissionChecker } from '@/executions/pre-execution-checks'
 import type { ResumableExecution } from '@/interfaces';
 import {
 	EngineDataPlaneProxyService,
+	EngineV2UnavailableError,
 	isStartRefusedBeforeSave,
 } from '@/services/engine-data-plane-proxy.service';
 import {
@@ -381,9 +382,7 @@ export class EngineV2Dispatcher {
 	 */
 	private assertAvailable(): void {
 		if (!this.proxy.isAvailable()) {
-			throw new UserError(
-				'Engine v2 is not available. Enable the `engine-v2` module with N8N_ENABLED_MODULES.',
-			);
+			throw new EngineV2UnavailableError();
 		}
 	}
 

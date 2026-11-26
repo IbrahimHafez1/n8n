@@ -1,5 +1,6 @@
 import { Container, Service } from '@n8n/di';
-import { UnexpectedError } from '@n8n/errors';
+import { OperationalError, UnexpectedError } from '@n8n/errors';
+import { withTimeout } from '@n8n/utils/promise/with-timeout';
 import type { IWorkflowExecutionDataProcess, TerminalExecutionStatus } from 'n8n-workflow';
 
 import { createExecutionIdV2, type ExecutionIdV2 } from '@/executions/execution-id';
@@ -8,9 +9,15 @@ import type {
 	EngineV2ExecutionWatch,
 	EngineV2WatchWaitOptions,
 } from '@/modules/engine-v2/engine-v2-execution-watches';
-import { EngineDataPlaneProxyService } from '@/services/engine-data-plane-proxy.service';
+import {
+	EngineDataPlaneProxyService,
+	EngineV2UnavailableError,
+} from '@/services/engine-data-plane-proxy.service';
 import { EngineV2Dispatcher } from '@/services/engine-v2-dispatcher.service';
 import { WorkflowRunner } from '@/workflow-runner';
+
+/** The data plane client has no request timeout. */
+const CANCEL_TIMEOUT_MS = 5_000;
 
 export type EngineV2RunOutcome =
 	| { kind: 'finished'; status: TerminalExecutionStatus }
@@ -58,6 +65,7 @@ export class EngineV2RunService {
 	 * as ended.
 	 *
 	 * @throws {UnexpectedError} If the run does not go to engine v2.
+	 * @throws {EngineV2UnavailableError} If the `engine-v2` module is not enabled.
 	 * @throws {OperationalError} If the watch cannot subscribe to the lifecycle events.
 	 * @throws The errors of `WorkflowRunner.run` when the run does not start.
 	 */
@@ -69,11 +77,7 @@ export class EngineV2RunService {
 			throw new UnexpectedError('Only a run that goes to engine v2 can be awaited');
 		}
 
-		if (!this.proxy.isAvailable()) {
-			// The runner refuses the run, with the reason the user can act on.
-			await this.runner.run(data);
-			throw new UnexpectedError('Engine v2 started a run while it is not available');
-		}
+		if (!this.proxy.isAvailable()) throw new EngineV2UnavailableError();
 
 		// Lazily imported: the watches belong to the engine-v2 module.
 		const { EngineV2ExecutionWatches } = await import(
@@ -115,9 +119,13 @@ export class EngineV2RunService {
 			return await this.runner.run({ ...data, engineV2ExecutionId: executionId });
 		} catch (error) {
 			try {
-				await this.proxy.cancelExecution(executionId);
+				await withTimeout(
+					this.proxy.cancelExecution(executionId),
+					CANCEL_TIMEOUT_MS,
+					() => new OperationalError('Cancelling the engine v2 run timed out'),
+				);
 			} catch {
-				// Usually no run exists under this id.
+				// Usually no run exists under this id, or the data plane does not answer.
 			}
 			throw error;
 		}

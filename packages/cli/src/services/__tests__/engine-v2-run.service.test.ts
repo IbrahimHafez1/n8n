@@ -1,5 +1,5 @@
 import { mockInstance } from '@n8n/backend-test-utils';
-import { UnexpectedError, UserError } from '@n8n/errors';
+import { UnexpectedError } from '@n8n/errors';
 import type { IWorkflowExecutionDataProcess } from 'n8n-workflow';
 import { mock } from 'vitest-mock-extended';
 
@@ -9,7 +9,10 @@ import {
 	EngineV2ExecutionWatches,
 	type EngineV2WatchOutcome,
 } from '@/modules/engine-v2/engine-v2-execution-watches';
-import type { EngineDataPlaneProxyService } from '@/services/engine-data-plane-proxy.service';
+import {
+	type EngineDataPlaneProxyService,
+	EngineV2UnavailableError,
+} from '@/services/engine-data-plane-proxy.service';
 import type { EngineV2Dispatcher } from '@/services/engine-v2-dispatcher.service';
 import { EngineV2RunService } from '@/services/engine-v2-run.service';
 import type { WorkflowRunner } from '@/workflow-runner';
@@ -64,22 +67,11 @@ describe('EngineV2RunService', () => {
 		expect(runner.run).not.toHaveBeenCalled();
 	});
 
-	it('passes on the refusal of the runner, and watches nothing, when engine v2 is not available', async () => {
+	it('refuses with the user-facing error, and starts and watches nothing, when engine v2 is not available', async () => {
 		proxy.isAvailable.mockReturnValue(false);
-		const refusal = new UserError('Engine v2 is not available.');
-		runner.run.mockRejectedValue(refusal);
 
-		await expect(runs.runAndWait(data, options)).rejects.toBe(refusal);
-		expect(watches.watch).not.toHaveBeenCalled();
-		expect(runner.run).toHaveBeenCalledWith(data);
-		expect(proxy.cancelExecution).not.toHaveBeenCalled();
-	});
-
-	it('throws an UnexpectedError when the runner starts a run although engine v2 is not available', async () => {
-		proxy.isAvailable.mockReturnValue(false);
-		runner.run.mockResolvedValue('exec-1');
-
-		await expect(runs.runAndWait(data, options)).rejects.toThrow(UnexpectedError);
+		await expect(runs.runAndWait(data, options)).rejects.toThrow(EngineV2UnavailableError);
+		expect(runner.run).not.toHaveBeenCalled();
 		expect(watches.watch).not.toHaveBeenCalled();
 	});
 
@@ -189,6 +181,24 @@ describe('EngineV2RunService', () => {
 
 		await expect(runs.runAndWait(data, options)).rejects.toBe(failure);
 		expect(watch.stop).toHaveBeenCalledTimes(1);
+	});
+
+	it('passes on the start error when the cancel after a failed start does not answer in 5 seconds', async () => {
+		vi.useFakeTimers();
+		try {
+			const failure = new Error('start answer lost');
+			runner.run.mockRejectedValue(failure);
+			proxy.cancelExecution.mockReturnValue(new Promise<never>(() => {}));
+
+			const result = runs.runAndWait(data, options);
+			const assertion = expect(result).rejects.toBe(failure);
+			await vi.advanceTimersByTimeAsync(5_000);
+
+			await assertion;
+			expect(watch.stop).toHaveBeenCalledTimes(1);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it('starts no run when the watch fails', async () => {
