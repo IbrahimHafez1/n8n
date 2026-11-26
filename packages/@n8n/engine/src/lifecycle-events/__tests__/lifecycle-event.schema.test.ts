@@ -30,10 +30,9 @@ const every: LifecycleEvent[] = [
 		type: 'execution:waiting',
 		...executionEvent,
 		awaitsRequest: false,
-		awaitsSubExecution: false,
 		lastDeadline: '2026-08-25T10:00:00.000Z',
 	},
-	{ type: 'execution:waiting', ...executionEvent, awaitsRequest: true, awaitsSubExecution: true },
+	{ type: 'execution:waiting', ...executionEvent, awaitsRequest: true },
 	{ type: 'step:started', ...stepEvent },
 	{ type: 'step:completed', ...stepEvent, outputs: [[{ json: { x: 1 } }], null] },
 	{ type: 'step:completed', ...stepEvent },
@@ -79,11 +78,8 @@ describe('lifecycleEventSchema', () => {
 	});
 
 	it.each([
-		['without the request flag', { awaitsSubExecution: false }],
-		[
-			'with a deadline that is not ISO-8601',
-			{ awaitsRequest: false, awaitsSubExecution: false, lastDeadline: 'tomorrow' },
-		],
+		['without the request flag', {}],
+		['with a deadline that is not ISO-8601', { awaitsRequest: false, lastDeadline: 'tomorrow' }],
 	])('rejects an execution:waiting event %s', (_name, fields) => {
 		expect(
 			lifecycleEventSchema.safeParse({ type: 'execution:waiting', ...executionEvent, ...fields })

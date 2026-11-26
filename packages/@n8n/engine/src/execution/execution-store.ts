@@ -82,8 +82,6 @@ export interface ExecutionWaitSummary {
 	at: Date;
 	/** A waiting step accepts a resume request, with or without a deadline. */
 	awaitsRequest: boolean;
-	/** A waiting step waits for a sub-execution. */
-	awaitsSubExecution: boolean;
 	/** The latest deadline of the waiting steps that only a deadline can end, or `null` for none. */
 	lastDeadline: Date | null;
 }

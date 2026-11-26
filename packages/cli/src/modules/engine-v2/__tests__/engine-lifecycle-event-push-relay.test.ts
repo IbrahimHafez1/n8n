@@ -163,7 +163,6 @@ describe('EngineLifecycleEventPushRelay', () => {
 				workflowId: WORKFLOW_ID,
 				at: '2026-08-25T10:00:02.000Z',
 				awaitsRequest: true,
-				awaitsSubExecution: false,
 			},
 		]);
 

@@ -414,7 +414,7 @@ describe('workflow_execution table (integration)', () => {
 			return execution.id;
 		}
 
-		const noWaitFacts = { awaitsRequest: false, awaitsSubExecution: false, lastDeadline: null };
+		const noWaitFacts = { awaitsRequest: false, lastDeadline: null };
 
 		it.each<[string, ExecutionStatus, StepStatus[], ExecutionStatus, boolean]>([
 			[
@@ -473,7 +473,11 @@ describe('workflow_execution table (integration)', () => {
 				[{ ...deadline(soon), resumeBinding: 'execution' }],
 				{ awaitsRequest: true },
 			],
-			['a sub-execution', [{ subExecutionId: 'exec-sub' }], { awaitsSubExecution: true }],
+			[
+				'a sub-execution, as neither a request nor a deadline',
+				[{ subExecutionId: 'exec-sub' }],
+				{},
+			],
 			[
 				'two deadlines, as the later one',
 				[deadline(later), deadline(soon)],
@@ -487,7 +491,7 @@ describe('workflow_execution table (integration)', () => {
 					{ ...deadline(later), resumeBinding: 'step' },
 					{ subExecutionId: 'exec-sub' },
 				],
-				{ awaitsRequest: true, awaitsSubExecution: true, lastDeadline: new Date(soon) },
+				{ awaitsRequest: true, lastDeadline: new Date(soon) },
 			],
 		])('reports a wait for %s', async (_case, steps, facts) => {
 			const repo = dataSource.getRepository(WorkflowExecution);

@@ -232,14 +232,12 @@ export class TypeOrmExecutionStore implements ExecutionStore {
 				updated.status,
 				updated.updated_at AS "at",
 				summary.awaits_request AS "awaitsRequest",
-				summary.awaits_sub_execution AS "awaitsSubExecution",
 				summary.last_deadline AS "lastDeadline"
 			FROM updated
 			-- Reads the declarations, which can be large, only when this call wrote 'waiting'.
 			CROSS JOIN LATERAL (
 				SELECT
 					bool_or(wait_declaration->>'resumeBinding' IS NOT NULL) AS awaits_request,
-					bool_or(wait_declaration->>'subExecutionId' IS NOT NULL) AS awaits_sub_execution,
 					-- A wait without a deadline has no wait_till, so max() skips it.
 					max(wait_till) FILTER (WHERE wait_declaration->>'resumeBinding' IS NULL) AS last_deadline
 				FROM workflow_step_execution

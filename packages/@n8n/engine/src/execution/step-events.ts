@@ -59,7 +59,6 @@ export async function refreshLiveStatusAndAnnounceWait(
 		workflowId: execution.workflowId,
 		at: wait.at.toISOString(),
 		awaitsRequest: wait.awaitsRequest,
-		awaitsSubExecution: wait.awaitsSubExecution,
 		...(wait.lastDeadline ? { lastDeadline: wait.lastDeadline.toISOString() } : {}),
 	});
 }

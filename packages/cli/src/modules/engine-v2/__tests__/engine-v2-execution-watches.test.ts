@@ -21,11 +21,10 @@ const ended = (
 	type: 'execution:completed' | 'execution:failed' | 'execution:cancelled',
 ): LifecycleEvent => ({ type, executionId, workflowId: 'wf-1', at });
 
-const requestWait: EngineV2ExecutionWait = { at, awaitsRequest: true, awaitsSubExecution: false };
-const subExecutionWait: EngineV2ExecutionWait = {
+const requestWait: EngineV2ExecutionWait = { at, awaitsRequest: true };
+const deadlineWait: EngineV2ExecutionWait = {
 	at,
 	awaitsRequest: false,
-	awaitsSubExecution: true,
 	lastDeadline: '2026-10-30T10:00:00.000Z',
 };
 
@@ -152,12 +151,22 @@ describe('EngineV2ExecutionWatches', () => {
 	it('reports the newest of the waits that arrived before any wait call', async () => {
 		const watch = await watches.watch(executionId);
 		emit(waiting(requestWait));
-		emit(waiting(subExecutionWait));
+		emit(waiting(deadlineWait));
 
 		await expect(watch.wait({ timeoutMs: 1_000 })).resolves.toEqual({
 			kind: 'waiting',
-			wait: subExecutionWait,
+			wait: deadlineWait,
 		});
+	});
+
+	it('reports only the wait fields that the control plane uses', async () => {
+		const watch = await watches.watch(executionId);
+		const outcome = watch.wait({ timeoutMs: 1_000 });
+
+		const withFutureField = { ...waiting(requestWait), futureField: 'value' };
+		emit(withFutureField as LifecycleEvent);
+
+		await expect(outcome).resolves.toStrictEqual({ kind: 'waiting', wait: requestWait });
 	});
 
 	it('does not report a wait that arrived before any wait call when a step starts after it', async () => {
@@ -222,8 +231,8 @@ describe('EngineV2ExecutionWatches', () => {
 		['the signal aborts', async () => controller.abort(), { kind: 'aborted' }],
 		[
 			'the execution starts to wait',
-			async () => emit(waiting(subExecutionWait)),
-			{ kind: 'waiting', wait: subExecutionWait },
+			async () => emit(waiting(deadlineWait)),
+			{ kind: 'waiting', wait: deadlineWait },
 		],
 	])(
 		'ends a pending wait, clears its timer and abort listener, and still records the end when %s',

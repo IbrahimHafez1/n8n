@@ -1851,7 +1851,6 @@ describe('StepReadyHandler lifecycle events', () => {
 			const wait: ExecutionWaitSummary = {
 				at: new Date('2026-11-24T10:00:00.000Z'),
 				awaitsRequest: true,
-				awaitsSubExecution: false,
 				lastDeadline: null,
 			};
 			const executionStore = makeExecutionStore();
@@ -1878,7 +1877,6 @@ describe('StepReadyHandler lifecycle events', () => {
 				workflowId: 'wf-1',
 				at: '2026-11-24T10:00:00.000Z',
 				awaitsRequest: true,
-				awaitsSubExecution: false,
 			});
 		},
 	);

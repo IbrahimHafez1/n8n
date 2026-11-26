@@ -348,7 +348,7 @@ describe('waiting for the end of an engine v2 run', () => {
 		},
 	);
 
-	const wait = { at, awaitsRequest: true, awaitsSubExecution: false };
+	const wait = { at, awaitsRequest: true };
 
 	/** The fake data plane starts the run, and the run starts to wait at once. */
 	const startRunsThatWait = () =>

@@ -695,7 +695,6 @@ describe('StepSettledHandler', () => {
 			{
 				at: new Date('2026-11-24T10:00:00.000Z'),
 				awaitsRequest: false,
-				awaitsSubExecution: false,
 				lastDeadline: new Date('2026-11-25T10:00:00.000Z'),
 			},
 			[
@@ -705,7 +704,6 @@ describe('StepSettledHandler', () => {
 					workflowId: 'wf-1',
 					at: '2026-11-24T10:00:00.000Z',
 					awaitsRequest: false,
-					awaitsSubExecution: false,
 					lastDeadline: '2026-11-25T10:00:00.000Z',
 				},
 			],

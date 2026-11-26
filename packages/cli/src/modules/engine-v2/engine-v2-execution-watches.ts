@@ -6,13 +6,19 @@ import type { TerminalExecutionStatus } from 'n8n-workflow';
 
 import { EngineV2LifecycleSubscriptions } from './engine-lifecycle-event-subscriptions';
 
-type ExecutionWaitingEvent = Extract<LifecycleEvent, { type: 'execution:waiting' }>;
-
-/** What a waiting execution waits for, as its `execution:waiting` event reports it. */
-export type EngineV2ExecutionWait = Omit<
-	ExecutionWaitingEvent,
-	'type' | 'executionId' | 'workflowId'
->;
+/**
+ * What a waiting execution waits for, from its `execution:waiting` event.
+ * Holds only the fields that the control plane uses, so a new event field
+ * does not get to the callers by accident.
+ */
+export type EngineV2ExecutionWait = {
+	/** When the execution started to wait, ISO-8601. */
+	at: string;
+	/** A waiting step accepts a resume request. */
+	awaitsRequest: boolean;
+	/** The latest deadline among the waiting steps that only a deadline can end, ISO-8601. */
+	lastDeadline?: string;
+};
 
 export type EngineV2WatchOutcome =
 	| { kind: 'finished'; status: TerminalExecutionStatus }
@@ -72,8 +78,11 @@ class ExecutionWatch implements EngineV2ExecutionWatch {
 		if (status !== undefined) {
 			this.end({ kind: 'finished', status });
 		} else if (event.type === 'execution:waiting') {
-			const { type: _type, executionId: _executionId, workflowId: _workflowId, ...wait } = event;
-			this.report(wait);
+			this.report({
+				at: event.at,
+				awaitsRequest: event.awaitsRequest,
+				...(event.lastDeadline ? { lastDeadline: event.lastDeadline } : {}),
+			});
 		} else if (event.type === 'step:started') {
 			this.unreportedWait = undefined;
 		}

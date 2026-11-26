@@ -344,7 +344,6 @@ describe('step execution (integration)', () => {
 			workflowId: 'wf-wait',
 			at: execution.updatedAt.toISOString(),
 			awaitsRequest: false,
-			awaitsSubExecution: false,
 			lastDeadline: wait.resumeAt,
 		});
 
@@ -944,7 +943,6 @@ describe('step execution (integration)', () => {
 				workflowId: 'wf-parent',
 				at: expect.any(String) as string,
 				awaitsRequest: false,
-				awaitsSubExecution: true,
 			},
 		]);
 		const call = steps.find(({ nodeId }) => nodeId === 'call');
