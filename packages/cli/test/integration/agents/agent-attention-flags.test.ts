@@ -1,7 +1,12 @@
 import { AgentCheckpoint } from '@/modules/agents/entities/agent-checkpoint.entity';
 import { AgentCheckpointPruningTask } from '@/modules/agents/agent-checkpoint-pruning.task';
-import { createTeamProject, testDb, testModules } from '@n8n/backend-test-utils';
-import { TransactionRunner, wrapMigration, sqliteMigrations, postgresMigrations } from '@n8n/db';
+import {
+	createTeamProject,
+	testDb,
+	testModules,
+	undoLastSingleMigration,
+} from '@n8n/backend-test-utils';
+import { TransactionRunner, wrapMigration, type Migration } from '@n8n/db';
 import { Container } from '@n8n/di';
 import { DataSource } from '@n8n/typeorm';
 import { v4 as uuid } from 'uuid';
@@ -71,16 +76,19 @@ describe('Agent attention flags', () => {
 
 	it('reverts and reapplies the attention flag schema', async () => {
 		const dataSource = Container.get(DataSource);
-		const migration = [...sqliteMigrations, ...postgresMigrations].find(
+		const timestamp = (migration: Migration) => Number(/\d+$/.exec(migration.name)?.[0]);
+		const migrations = dataSource.options.migrations as Migration[];
+		const migration = migrations.find(
 			(candidate) => candidate.name === 'CreateAgentAttentionFlags1795546358454',
 		);
 		if (!migration) throw new Error('Attention flag migration not found');
+		// Newer migrations run after this one. Undo them first, then this one.
+		const toUndo = migrations.filter((candidate) => timestamp(candidate) >= timestamp(migration));
 		// Template databases skip startup migration wrapping in this worker.
-		wrapMigration(migration);
-		expect(dataSource.migrations.at(-1)?.constructor.name).toBe(migration.name);
+		toUndo.forEach(wrapMigration);
 		const runner = dataSource.createQueryRunner();
 		try {
-			await dataSource.undoLastMigration();
+			for (const _ of toUndo) await undoLastSingleMigration();
 			expect(
 				await runner.hasTable(dataSource.getMetadata(AgentAttentionFlagEntity).tablePath),
 			).toBe(false);
