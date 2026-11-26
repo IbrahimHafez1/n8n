@@ -102,4 +102,13 @@ describe('AddTestTaskIdToAgentExecutionThreads migration', () => {
 			expect(await executionCount(ctx)).toBe(1);
 		});
 	});
+
+	it('adds the column again after a rollback', async () => {
+		await runSingleMigration(MIGRATION_NAME);
+
+		await withContext(async (ctx) => {
+			expect(await threadColumns(ctx)).toContain('testTaskId');
+			expect(await executionCount(ctx)).toBe(1);
+		});
+	});
 });
