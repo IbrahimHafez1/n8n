@@ -429,7 +429,6 @@ describe('waiting for the end of an engine v2 run', () => {
 							workflowId,
 							at,
 							awaitsRequest: false,
-							awaitsSubExecution: false,
 							lastDeadline,
 						},
 					],

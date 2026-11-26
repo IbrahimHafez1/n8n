@@ -27,7 +27,7 @@ const at = '2026-11-24T10:00:00.000Z';
 const after = (ms: number) => new Date(Date.parse(at) + ms).toISOString();
 const waitingFor = (wait: Partial<EngineV2ExecutionWait>): EngineV2WatchOutcome => ({
 	kind: 'waiting',
-	wait: { at, awaitsRequest: false, awaitsSubExecution: false, ...wait },
+	wait: { at, awaitsRequest: false, ...wait },
 });
 
 describe('EngineV2RunService', () => {
@@ -110,10 +110,7 @@ describe('EngineV2RunService', () => {
 			['a request', { awaitsRequest: true }],
 			['a request with a short deadline', { awaitsRequest: true, lastDeadline: after(1) }],
 			['a deadline at the timeout', { lastDeadline: after(options.timeoutMs) }],
-			[
-				'a sub-execution with a deadline after the timeout',
-				{ awaitsSubExecution: true, lastDeadline: after(10 * options.timeoutMs) },
-			],
+			['a deadline after the timeout', { lastDeadline: after(10 * options.timeoutMs) }],
 		])('returns paused when the run waits for %s', async (_name, wait) => {
 			watch.wait.mockResolvedValueOnce(waitingFor(wait));
 
@@ -126,7 +123,7 @@ describe('EngineV2RunService', () => {
 
 		it.each<[string, Partial<EngineV2ExecutionWait>]>([
 			['a deadline before the timeout', { lastDeadline: after(options.timeoutMs - 1) }],
-			['a sub-execution only', { awaitsSubExecution: true }],
+			['neither a request nor a deadline, as for a sub-execution', {}],
 		])('keeps waiting when the run waits for %s, and returns its end', async (_name, wait) => {
 			watch.wait
 				.mockResolvedValueOnce(waitingFor(wait))
